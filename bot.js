@@ -48,6 +48,12 @@ fs.readdirSync('./slashCommandCategories').filter((file) => file.endsWith('.js')
 fs.readdirSync('./messageListeners').filter((file) => file.endsWith('.js')).forEach((listenerFile) => {
   const listener = require(`./messageListeners/${listenerFile}`);
   client.messageListeners.push(listener);
+
+  // Also run new content on update through specified messageListeners
+  const createListen = ['fileScanner.js', 'spamFilter.js'];
+  if (createListen.includes(listenerFile)) {
+    client.messageUpdatedListeners.push(async (client, _oldMessage, newMessage) => await listener(client, newMessage));
+  }
 });
 
 // Load message update listener files

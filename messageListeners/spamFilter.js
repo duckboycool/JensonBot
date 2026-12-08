@@ -22,9 +22,9 @@ const spamPoints = (messageList) => {
     }
 
     // Add extra points for links, with an additional one for discord invites
-    if (channelMessages.find((m) => m.content.search(/discord\.gg\/\S/) !== -1)) {
+    if (channelMessages.find((m) => m.content.search(/(discord\.gg|discordapp\.com\/invite)\/\S/i) !== -1)) {
       points += 3;
-    } else if (channelMessages.find((m) => m.content.search(/https?:\/\/\S/) !== -1)) {
+    } else if (channelMessages.find((m) => m.content.search(/https?:\/\/\S/i) !== -1)) {
       points += 2;
     }
   };
