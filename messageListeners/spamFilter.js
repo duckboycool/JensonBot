@@ -5,6 +5,8 @@ const period = 16_000; // ms window for meeting threshold
 const purge_period = 180_000; // ms window to store/purge prior messages
 const threshold = 24; // Number of points needed to activate
 
+const updateTs = (message) => message.editedTimestamp ?? message.createdTimestamp;
+
 const spamPoints = (messageList) => {
   const channelIds = new Set(messageList.map((message) => message.channelId));
 
@@ -34,7 +36,7 @@ const spamPoints = (messageList) => {
 
 module.exports = async (client, message) => {
   // Ignore mod messages. Could use verifyModRole, but that might send a request on every message.
-  if (message.member.permissions.has(PermissionFlagsBits.ManageMessages) || message.author.bot) {
+  if (message?.member?.permissions.has(PermissionFlagsBits.ManageMessages) || message.author.bot) {
     return;
   }
 
@@ -49,28 +51,30 @@ module.exports = async (client, message) => {
     return;
   }
 
-  recent = recent.filter((old) => message.createdTimestamp < old.createdTimestamp + purge_period);
+  recent = recent.filter((old) => updateTs(message) < updateTs(old) + purge_period);
   recent.push(message);
 
-  const spamTest = recent.filter((old) => message.createdTimestamp < old.createdTimestamp + period)
+  const spamTest = recent.filter((old) => updateTs(message) < updateTs(old) + period);
   const points = spamPoints(spamTest);
   if (points >= threshold) {
+    // Having dupliate messages from edits is fine for the points calculation, but remove them for handling after
+    const uniqueSpam = new Set(spamTest);
     let sql = `SELECT go.id, go.alertsChannelId, go.spamPurge
                FROM guild_options go
                JOIN guild_data gd ON go.guildDataId = gd.id
                WHERE gd.guildId=?`;
     const options = await dbQueryOne(sql, [message.guild.id]);
 
-    client.purgeTimes.set(message.author.id, message.createdTimestamp);
+    client.purgeTimes.set(message.author.id, updateTs(message));
 
     if (options.spamPurge) {
-      await message.member.timeout(60 * 60 * 1000, `Hit spam filter with ${spamTest.length} messages.`);
+      await message.member.timeout(60 * 60 * 1000, `Hit spam filter with ${uniqueSpam.size} messages.`);
 
       // Have to delete messages one channel at a time
       const sent = new Set(recent.map((message) => message.channel));
       for (const channel of sent) {
         try {
-          await channel.bulkDelete(recent.filter((message) => message.channelId === channel.id));
+          await channel.bulkDelete([...new Set(recent.filter((message) => message.channelId === channel.id))]);
         } catch (e) {
           console.error(`Hit error while trying to purge spam messages for ${message.author.id}`);
           console.error(e);
@@ -86,17 +90,17 @@ module.exports = async (client, message) => {
     }
     const alertsChannel = await message.guild.channels.fetch(options.alertsChannelId);
 
-    const timestamps = spamTest.map((msg) => msg.createdTimestamp);
+    const timestamps = spamTest.map((msg) => updateTs(msg));
     // Keep 1 decimal point while dividing ms by 1000
     const duration = Math.round((Math.max(...timestamps) - Math.min(...timestamps)) / 100) / 10;
 
     let content = `Found ${message.author} for spam detection. Hit ${points}/${threshold} "spam points" ` +
-      `in ${spamTest.length} messages (in ${duration}/${period/1000} seconds).\n\n`;
+      `in ${uniqueSpam.size} messages (in ${duration}/${period/1000} seconds).\n\n`;
 
     if (!options.spamPurge) {
       content += 'Would have deleted the following messages:';
 
-      for (const message of recent) {
+      for (const message of uniqueSpam) {
         content += `\n* ${messageLink(message.channelId, message.id, message.guildId)}`;
       }
     }
@@ -107,7 +111,7 @@ module.exports = async (client, message) => {
   } else {
     // Not really an optimal solution, but re-fetching should help with dropping messages
     let nowRecent = client.recentMessages.get(message.author.id);
-    nowRecent = nowRecent.filter((old) => message.createdTimestamp < old.createdTimestamp + purge_period);
+    nowRecent = nowRecent.filter((old) => updateTs(message) < updateTs(old) + purge_period);
     nowRecent.push(message);
     client.recentMessages.set(message.author.id, nowRecent);
   }
