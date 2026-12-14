@@ -23,7 +23,12 @@ module.exports = async (client, addedMembers, _removedMembers) => {
   // Fetch full member list if not done recently to get count
   const updateTs = client.threadMemberUpdate.get(thread.id);
   if (!updateTs || updateTs + UPDATE_PERIOD < Date.now()) {
-    await fetchThreadMembers(thread, false);
+    try {
+      await fetchThreadMembers(thread, false);
+    } catch (e) {
+      console.log('Could not fetch thread members for alert');
+      console.log(e);
+    }
     client.threadMemberUpdate.set(thread.id, Date.now());
   }
 

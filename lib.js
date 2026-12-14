@@ -804,7 +804,7 @@ module.exports = {
     }
 
     console.info(`User count: ${userArray.length}`);
-    return await fetchThreadMembers(threadChannel, withMember, limit, userArray);
+    return await module.exports.fetchThreadMembers(threadChannel, withMember, limit, userArray);
   },
 
   saveMessageLog: async (channel, cuttoffId, limit=100) => {
