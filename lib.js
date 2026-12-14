@@ -785,6 +785,28 @@ module.exports = {
     await categoryMessage.edit(messageData);
   },
 
+  fetchThreadMembers: async (threadChannel, withMember=true, limit=100, userCache=[]) => {
+    const members = await threadChannel.members.fetch({
+      limit,
+      after: userCache[userCache.length-1]?.id || null,
+      withMember: withMember,
+    });
+
+    const userArray = [...userCache];
+    members.each((member) => {
+      if (!member.bot) {
+        userArray.push(member);
+      }
+    });
+
+    if (members.size < limit) {
+      return userArray;
+    }
+
+    console.info(`User count: ${userArray.length}`);
+    return await fetchThreadMembers(threadChannel, withMember, limit, userArray);
+  },
+
   saveMessageLog: async (channel, cuttoffId, limit=100) => {
     // Control variables
     const logs = [];

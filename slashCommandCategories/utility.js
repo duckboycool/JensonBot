@@ -1,7 +1,7 @@
 const { SlashCommandBuilder, InteractionContextType, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const tmp = require('tmp');
 const fs = require('fs');
-const { dbExecute, dbQueryOne, managesThread, replyError, saveMessageLog, verifyModRole,
+const { dbExecute, dbQueryOne, fetchThreadMembers, managesThread, replyError, saveMessageLog, verifyModRole,
   verifyLeadModRole } = require('../lib');
 
 module.exports = {
@@ -369,26 +369,4 @@ const fetchMessagesSince = async (threadChannel, oldestTimestamp, limit=100, mes
 
   // Return messages
   return msgArray;
-};
-
-const fetchThreadMembers = async (threadChannel, limit=100, userCache=[]) => {
-  const members = await threadChannel.members.fetch({
-    limit,
-    after: userCache[userCache.length-1]?.id || null,
-    withMember: true,
-  });
-
-  const userArray = [...userCache];
-  members.each((member) => {
-    if (!member.bot) {
-      userArray.push(member);
-    }
-  });
-
-  if (members.size < limit) {
-    return userArray;
-  }
-
-  console.info(`User count: ${userArray.length}`);
-  return await fetchThreadMembers(threadChannel, limit, userArray);
 };
